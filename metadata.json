@@ -1,0 +1,5 @@
+{
+  "name": "MediFlow HMS",
+  "description": "A professional Hospital Management System with patient booking, doctor panel, and real-time token tracking.",
+  "requestFramePermissions": []
+}
