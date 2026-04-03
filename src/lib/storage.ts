@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import { Patient, Doctor, Appointment, Consultation, FollowUp } from '../types';
+import { DUMMY_DOCTORS, DUMMY_PATIENTS, DUMMY_APPOINTMENTS, DUMMY_CONSULTATIONS, DUMMY_FOLLOW_UPS } from './data';
 
 const STORAGE_KEYS = {
   PATIENTS: 'hms_patients',
@@ -17,26 +19,20 @@ export const setStorageData = <T>(key: string, data: T): void => {
   localStorage.setItem(key, JSON.stringify(data));
 };
 
-// Initial Doctors if none exist
-const DEFAULT_DOCTORS: Doctor[] = [
-  { id: 'd1', name: 'Dr. Sarah Smith', specialization: 'Cardiologist' },
-  { id: 'd2', name: 'Dr. James Wilson', specialization: 'Dermatologist' },
-  { id: 'd3', name: 'Dr. Emily Chen', specialization: 'Pediatrician' },
-  { id: 'd4', name: 'Dr. Michael Brown', specialization: 'General Physician' },
-];
-
 export const initializeData = () => {
-  if (!localStorage.getItem(STORAGE_KEYS.DOCTORS)) {
-    setStorageData(STORAGE_KEYS.DOCTORS, DEFAULT_DOCTORS);
-  }
+  setStorageData(STORAGE_KEYS.DOCTORS, DUMMY_DOCTORS);
+  setStorageData(STORAGE_KEYS.PATIENTS, DUMMY_PATIENTS);
+  setStorageData(STORAGE_KEYS.APPOINTMENTS, DUMMY_APPOINTMENTS);
+  setStorageData(STORAGE_KEYS.CONSULTATIONS, DUMMY_CONSULTATIONS);
+  setStorageData(STORAGE_KEYS.FOLLOW_UPS, DUMMY_FOLLOW_UPS);
 };
 
 export const useHMSData = () => {
-  const patients = getStorageData<Patient[]>(STORAGE_KEYS.PATIENTS, []);
-  const doctors = getStorageData<Doctor[]>(STORAGE_KEYS.DOCTORS, DEFAULT_DOCTORS);
-  const appointments = getStorageData<Appointment[]>(STORAGE_KEYS.APPOINTMENTS, []);
-  const consultations = getStorageData<Consultation[]>(STORAGE_KEYS.CONSULTATIONS, []);
-  const followUps = getStorageData<FollowUp[]>(STORAGE_KEYS.FOLLOW_UPS, []);
+  const [patients, setPatients] = useState<Patient[]>(() => { initializeData(); return getStorageData(STORAGE_KEYS.PATIENTS, DUMMY_PATIENTS); });
+  const [doctors] = useState<Doctor[]>(() => getStorageData(STORAGE_KEYS.DOCTORS, DUMMY_DOCTORS));
+  const [appointments, setAppointments] = useState<Appointment[]>(() => getStorageData(STORAGE_KEYS.APPOINTMENTS, DUMMY_APPOINTMENTS));
+  const [consultations, setConsultations] = useState<Consultation[]>(() => getStorageData(STORAGE_KEYS.CONSULTATIONS, DUMMY_CONSULTATIONS));
+  const [followUps, setFollowUps] = useState<FollowUp[]>(() => getStorageData(STORAGE_KEYS.FOLLOW_UPS, DUMMY_FOLLOW_UPS));
 
   return {
     patients,
@@ -44,9 +40,9 @@ export const useHMSData = () => {
     appointments,
     consultations,
     followUps,
-    savePatients: (data: Patient[]) => setStorageData(STORAGE_KEYS.PATIENTS, data),
-    saveAppointments: (data: Appointment[]) => setStorageData(STORAGE_KEYS.APPOINTMENTS, data),
-    saveConsultations: (data: Consultation[]) => setStorageData(STORAGE_KEYS.CONSULTATIONS, data),
-    saveFollowUps: (data: FollowUp[]) => setStorageData(STORAGE_KEYS.FOLLOW_UPS, data),
+    savePatients: (data: Patient[]) => { setStorageData(STORAGE_KEYS.PATIENTS, data); setPatients(data); },
+    saveAppointments: (data: Appointment[]) => { setStorageData(STORAGE_KEYS.APPOINTMENTS, data); setAppointments(data); },
+    saveConsultations: (data: Consultation[]) => { setStorageData(STORAGE_KEYS.CONSULTATIONS, data); setConsultations(data); },
+    saveFollowUps: (data: FollowUp[]) => { setStorageData(STORAGE_KEYS.FOLLOW_UPS, data); setFollowUps(data); },
   };
 };

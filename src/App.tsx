@@ -6,12 +6,9 @@
 import React, { useState, useEffect, useMemo } from 'react';
 import { 
   LayoutDashboard, 
-  CalendarPlus, 
   Stethoscope, 
   Users, 
-  History, 
   Bell, 
-  Search,
   CheckCircle2,
   Clock,
   UserPlus,
@@ -19,7 +16,6 @@ import {
   MoreVertical,
   Plus,
   Trash2,
-  Calendar as CalendarIcon
 } from 'lucide-react';
 import { motion, AnimatePresence } from 'motion/react';
 import { 
@@ -31,9 +27,9 @@ import {
   FollowUp,
   AppointmentStatus 
 } from './types';
-import { useHMSData, initializeData } from './lib/storage';
+import { useHMSData } from './lib/storage';
 
-type Tab = 'dashboard' | 'booking' | 'doctor' | 'history';
+type Tab = 'dashboard' | 'doctor';
 
 export default function App() {
   const [activeTab, setActiveTab] = useState<Tab>('dashboard');
@@ -43,11 +39,7 @@ export default function App() {
     savePatients, saveAppointments, saveConsultations, saveFollowUps 
   } = useHMSData();
 
-  useEffect(() => {
-    initializeData();
-  }, []);
-
-  // Close sidebar on tab change on mobile
+// Close sidebar on tab change on mobile
   useEffect(() => {
     setIsSidebarOpen(false);
   }, [activeTab]);
@@ -60,18 +52,11 @@ export default function App() {
           patients={patients} 
           doctors={doctors}
           followUps={followUps}
-        />;
-      case 'booking':
-        return <BookingForm 
-          doctors={doctors} 
-          patients={patients}
-          appointments={appointments}
           onBook={(newPatient, newAppointment) => {
             if (!patients.find(p => p.id === newPatient.id)) {
               savePatients([...patients, newPatient]);
             }
             saveAppointments([...appointments, newAppointment]);
-            setActiveTab('dashboard');
           }}
         />;
       case 'doctor':
@@ -100,13 +85,6 @@ export default function App() {
               }
             }
           }}
-        />;
-      case 'history':
-        return <PatientHistory 
-          patients={patients}
-          appointments={appointments}
-          consultations={consultations}
-          doctors={doctors}
         />;
       default:
         return null;
@@ -156,22 +134,10 @@ export default function App() {
             onClick={() => setActiveTab('dashboard')} 
           />
           <SidebarItem 
-            icon={<CalendarPlus size={20} />} 
-            label="Book Appointment" 
-            active={activeTab === 'booking'} 
-            onClick={() => setActiveTab('booking')} 
-          />
-          <SidebarItem 
             icon={<Stethoscope size={20} />} 
             label="Doctor Panel" 
             active={activeTab === 'doctor'} 
             onClick={() => setActiveTab('doctor')} 
-          />
-          <SidebarItem 
-            icon={<History size={20} />} 
-            label="Patient History" 
-            active={activeTab === 'history'} 
-            onClick={() => setActiveTab('history')} 
           />
         </nav>
 
@@ -247,7 +213,7 @@ function SidebarItem({ icon, label, active, onClick }: { icon: React.ReactNode, 
 }
 
 // --- Dashboard Module ---
-function Dashboard({ appointments, patients, doctors, followUps }: { appointments: Appointment[], patients: Patient[], doctors: Doctor[], followUps: FollowUp[] }) {
+function Dashboard({ appointments, patients, doctors, followUps, onBook }: { appointments: Appointment[], patients: Patient[], doctors: Doctor[], followUps: FollowUp[], onBook: (p: Patient, a: Appointment) => void }) {
   const today = new Date().toISOString().split('T')[0];
   const todayAppointments = appointments.filter(a => a.date === today);
   
@@ -261,55 +227,26 @@ function Dashboard({ appointments, patients, doctors, followUps }: { appointment
   return (
     <div className="space-y-6 lg:space-y-8">
       {/* Stats Grid */}
-      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4 lg:gap-6">
+      <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-3 gap-4 lg:gap-6">
         <StatCard label="Total Bookings" value={stats.total} icon={<Users className="text-blue-600" />} color="blue" />
         <StatCard label="Completed" value={stats.completed} icon={<CheckCircle2 className="text-emerald-600" />} color="emerald" />
         <StatCard label="Pending" value={stats.pending} icon={<Clock className="text-amber-600" />} color="amber" />
-        <StatCard label="Missed/Skipped" value={stats.missed} icon={<Bell className="text-rose-600" />} color="rose" />
+
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-        {/* Recent Appointments */}
-        <div className="lg:col-span-2 bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-          <div className="p-6 border-b border-slate-100 flex items-center justify-between">
-            <h3 className="font-bold text-slate-800">Today's Queue</h3>
-            <span className="text-xs font-medium text-blue-600 bg-blue-50 px-2 py-1 rounded-full">Live Updates</span>
-          </div>
-          <div className="divide-y divide-slate-50">
-            {todayAppointments.length > 0 ? (
-              todayAppointments.map(app => {
-                const patient = patients.find(p => p.id === app.patientId);
-                const doctor = doctors.find(d => d.id === app.doctorId);
-                return (
-                  <div key={app.id} className="p-4 flex items-center justify-between hover:bg-slate-50 transition-colors">
-                    <div className="flex items-center gap-4">
-                      <div className="w-10 h-10 rounded-full bg-slate-100 flex items-center justify-center font-bold text-slate-600">
-                        {app.tokenNo}
-                      </div>
-                      <div>
-                        <p className="font-semibold text-sm">{patient?.name}</p>
-                        <p className="text-xs text-slate-500">{doctor?.name} • {app.slotTime}</p>
-                      </div>
-                    </div>
-                    <StatusBadge status={app.status} />
-                  </div>
-                );
-              })
-            ) : (
-              <div className="p-12 text-center text-slate-400">
-                <p>No appointments booked for today yet.</p>
-              </div>
-            )}
-          </div>
+        {/* New Appointment Form */}
+        <div className="lg:col-span-2">
+          <BookingForm doctors={doctors} patients={patients} appointments={appointments} onBook={onBook} />
         </div>
 
         {/* Upcoming Follow-ups */}
-        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+        <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden flex flex-col">
           <div className="p-6 border-b border-slate-100">
             <h3 className="font-bold text-slate-800">Upcoming Follow-ups</h3>
           </div>
-          <div className="p-4 space-y-4">
-            {followUps.filter(f => f.status === 'PENDING').slice(0, 5).map(follow => {
+          <div className="p-4 space-y-3 overflow-y-auto max-h-[420px]">
+            {followUps.filter(f => f.status === 'PENDING').map(follow => {
               const patient = patients.find(p => p.id === follow.patientId);
               return (
                 <div key={follow.id} className="p-3 rounded-xl bg-slate-50 border border-slate-100 flex items-center justify-between">
@@ -326,7 +263,7 @@ function Dashboard({ appointments, patients, doctors, followUps }: { appointment
                 </div>
               );
             })}
-            {followUps.length === 0 && (
+            {followUps.filter(f => f.status === 'PENDING').length === 0 && (
               <p className="text-center text-slate-400 text-sm py-8">No pending follow-ups.</p>
             )}
           </div>
@@ -381,7 +318,10 @@ function BookingForm({ doctors, patients, appointments, onBook }: { doctors: Doc
     doctorId: '',
     date: new Date().toISOString().split('T')[0],
     problem: '',
-    description: ''
+    description: '',
+    bp: '',
+    spo2: '',
+    temperature: ''
   });
 
   const availableSlots = useMemo(() => {
@@ -440,110 +380,69 @@ function BookingForm({ doctors, patients, appointments, onBook }: { doctors: Doc
       tokenNo,
       status: 'BOOKED',
       problem: formData.problem,
+      bp: formData.bp || undefined,
+      spo2: formData.spo2 || undefined,
+      temperature: formData.temperature || undefined,
       description: formData.description
     };
 
     onBook(newPatient, newAppointment);
+    setFormData({ name: '', phone: '', age: '', gender: 'Male', doctorId: '', date: new Date().toISOString().split('T')[0], problem: '', description: '', bp: '', spo2: '', temperature: '' });
+    setSelectedSlot('');
   };
 
   return (
-    <div className="max-w-3xl mx-auto bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
-      <div className="p-6 lg:p-8 border-b border-slate-100">
-        <h3 className="text-xl font-bold text-slate-800">New Appointment</h3>
-        <p className="text-sm text-slate-500">Fill in the details to schedule a patient visit.</p>
+    <div className="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div className="px-5 py-3 border-b border-slate-100 flex items-center justify-between">
+        <h3 className="text-base font-bold text-slate-800">New Appointment</h3>
+        <p className="text-xs text-slate-400">Fill in the details to schedule a visit.</p>
       </div>
 
-      <form onSubmit={handleSubmit} className="p-6 lg:p-8 space-y-6 lg:space-y-8">
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">Patient Name</label>
-            <input 
-              required
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              placeholder="Full Name"
-              value={formData.name}
-              onChange={e => setFormData({...formData, name: e.target.value})}
-            />
+      <form onSubmit={handleSubmit} className="p-5 space-y-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Phone</label>
+            <input required className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Phone Number" value={formData.phone} onChange={e => setFormData({...formData, phone: e.target.value})} />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">Phone Number</label>
-            <input 
-              required
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              placeholder="+1 234 567 890"
-              value={formData.phone}
-              onChange={e => setFormData({...formData, phone: e.target.value})}
-            />
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Patient Name</label>
+            <input required className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Full Name" value={formData.name} onChange={e => setFormData({...formData, name: e.target.value})} />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">Age</label>
-            <input 
-              required
-              type="number"
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              placeholder="25"
-              value={formData.age}
-              onChange={e => setFormData({...formData, age: e.target.value})}
-            />
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Age</label>
+            <input required type="number" className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Age" value={formData.age} onChange={e => setFormData({...formData, age: e.target.value})} />
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">Gender</label>
-            <select 
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              value={formData.gender}
-              onChange={e => setFormData({...formData, gender: e.target.value as Patient['gender']})}
-            >
-              <option>Male</option>
-              <option>Female</option>
-              <option>Other</option>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Gender</label>
+            <select className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" value={formData.gender} onChange={e => setFormData({...formData, gender: e.target.value as Patient['gender']})}>
+              <option>Male</option><option>Female</option><option>Other</option>
             </select>
           </div>
         </div>
 
-        <div className="h-[1px] bg-slate-100"></div>
-
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">Select Doctor</label>
-            <select 
-              required
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              value={formData.doctorId}
-              onChange={e => setFormData({...formData, doctorId: e.target.value})}
-            >
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Doctor</label>
+            <select required className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" value={formData.doctorId} onChange={e => setFormData({...formData, doctorId: e.target.value})}>
               <option value="">Choose a doctor</option>
-              {doctors.map(d => (
-                <option key={d.id} value={d.id}>{d.name} ({d.specialization})</option>
-              ))}
+              {doctors.map(d => <option key={d.id} value={d.id}>{d.name} ({d.specialization})</option>)}
             </select>
           </div>
-          <div className="space-y-2">
-            <label className="text-sm font-semibold text-slate-700">Date</label>
-            <input 
-              required
-              type="date"
-              className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-              value={formData.date}
-              onChange={e => setFormData({...formData, date: e.target.value})}
-            />
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Date</label>
+            <input required type="date" className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" value={formData.date} onChange={e => setFormData({...formData, date: e.target.value})} />
           </div>
         </div>
 
         {formData.doctorId && (
-          <div className="space-y-3">
-            <label className="text-sm font-semibold text-slate-700">Available Slots (10 min intervals)</label>
-            <div className="grid grid-cols-3 sm:grid-cols-4 md:grid-cols-6 lg:grid-cols-8 gap-2">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Available Slots</label>
+            <div className="grid grid-cols-5 sm:grid-cols-8 md:grid-cols-10 gap-1.5 max-h-20 overflow-y-auto">
               {availableSlots.map(slot => (
-                <button
-                  key={slot}
-                  type="button"
-                  onClick={() => setSelectedSlot(slot)}
-                  className={`py-2 text-[10px] sm:text-xs font-medium rounded-lg border transition-all ${
-                    selectedSlot === slot 
-                      ? 'bg-blue-600 border-blue-600 text-white shadow-md' 
-                      : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300 hover:bg-blue-50'
-                  }`}
-                >
+                <button key={slot} type="button" onClick={() => setSelectedSlot(slot)}
+                  className={`py-1 text-[10px] font-medium rounded-md border transition-all ${
+                    selectedSlot === slot ? 'bg-blue-600 border-blue-600 text-white' : 'bg-white border-slate-200 text-slate-600 hover:border-blue-300'
+                  }`}>
                   {slot}
                 </button>
               ))}
@@ -551,31 +450,34 @@ function BookingForm({ doctors, patients, appointments, onBook }: { doctors: Doc
           </div>
         )}
 
-        <div className="space-y-2">
-          <label className="text-sm font-semibold text-slate-700">Problem / Purpose</label>
-          <input 
-            required
-            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all"
-            placeholder="e.g. Regular Checkup, Fever, etc."
-            value={formData.problem}
-            onChange={e => setFormData({...formData, problem: e.target.value})}
-          />
+        <div className="grid grid-cols-2 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Problem / Purpose</label>
+            <input required className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. Fever, Checkup" value={formData.problem} onChange={e => setFormData({...formData, problem: e.target.value})} />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Description (Optional)</label>
+            <input className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="Additional notes" value={formData.description} onChange={e => setFormData({...formData, description: e.target.value})} />
+          </div>
         </div>
 
-        <div className="space-y-2">
-          <label className="text-sm font-semibold text-slate-700">Description (Optional)</label>
-          <textarea 
-            className="w-full px-4 py-3 rounded-xl border border-slate-200 focus:ring-2 focus:ring-blue-500 focus:border-transparent outline-none transition-all min-h-[100px]"
-            placeholder="Additional notes..."
-            value={formData.description}
-            onChange={e => setFormData({...formData, description: e.target.value})}
-          />
+        <div className="grid grid-cols-3 gap-3">
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">BP (mmHg)</label>
+            <input className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. 120/80" value={formData.bp} onChange={e => setFormData({...formData, bp: e.target.value})} />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">SpO₂ (%)</label>
+            <input className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. 98" value={formData.spo2} onChange={e => setFormData({...formData, spo2: e.target.value})} />
+          </div>
+          <div className="space-y-1">
+            <label className="text-xs font-semibold text-slate-600">Temperature (°C)</label>
+            <input className="w-full px-3 py-2 text-sm rounded-lg border border-slate-200 focus:ring-2 focus:ring-blue-500 outline-none" placeholder="e.g. 37.0" value={formData.temperature} onChange={e => setFormData({...formData, temperature: e.target.value})} />
+          </div>
         </div>
 
-        <button 
-          type="submit"
-          disabled={!selectedSlot}
-          className="w-full py-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white font-bold rounded-xl shadow-lg shadow-blue-200 transition-all transform active:scale-[0.98]"
+        <button type="submit" disabled={!selectedSlot}
+          className="w-full py-2.5 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-sm font-bold rounded-xl transition-all active:scale-[0.98]"
         >
           Confirm Booking
         </button>
@@ -638,7 +540,7 @@ function DoctorPanel({ doctors, appointments, patients, onConsultationComplete }
       remarks,
       diagnosis,
       prescriptions,
-      nextVisitDate: nextVisitDate || undefined
+      nextVisitDate: nextVisitDate || undefined,
     };
     onConsultationComplete(activeAppointmentId, consultation, nextVisitDate);
     setActiveAppointmentId(null);
@@ -744,6 +646,22 @@ function DoctorPanel({ doctors, appointments, patients, onConsultationComplete }
             </div>
 
             <div className="flex-1 overflow-y-auto p-4 lg:p-8 space-y-6 lg:space-y-8">
+              {/* Vitals */}
+              <div className="grid grid-cols-3 gap-4">
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">BP (mmHg)</p>
+                  <p className="text-sm font-semibold text-slate-800">{activeAppointment.bp || '—'}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">SpO₂ (%)</p>
+                  <p className="text-sm font-semibold text-slate-800">{activeAppointment.spo2 || '—'}</p>
+                </div>
+                <div className="p-3 rounded-xl bg-slate-50 border border-slate-100">
+                  <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">Temperature (°C)</p>
+                  <p className="text-sm font-semibold text-slate-800">{activeAppointment.temperature || '—'}</p>
+                </div>
+              </div>
+
               {/* Remarks & Diagnosis */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 <div className="space-y-2">
@@ -890,128 +808,3 @@ function Checkbox({ label, checked, onChange }: { label: string, checked: boolea
   );
 }
 
-// --- Patient History Module ---
-function PatientHistory({ patients, appointments, consultations, doctors }: { patients: Patient[], appointments: Appointment[], consultations: Consultation[], doctors: Doctor[] }) {
-  const [search, setSearch] = useState('');
-  const [selectedPatientId, setSelectedPatientId] = useState<string | null>(null);
-
-  const filteredPatients = patients.filter(p => 
-    p.name.toLowerCase().includes(search.toLowerCase()) || 
-    p.phone.includes(search)
-  );
-
-  const patientHistory = useMemo(() => {
-    if (!selectedPatientId) return [];
-    return appointments
-      .filter(a => a.patientId === selectedPatientId && a.status === 'COMPLETED')
-      .map(app => ({
-        ...app,
-        consultation: consultations.find(c => c.appointmentId === app.id),
-        doctor: doctors.find(d => d.id === app.doctorId)
-      }))
-      .sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
-  }, [selectedPatientId, appointments, consultations, doctors]);
-
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 lg:gap-8">
-      {/* Patient List */}
-      <div className="bg-white rounded-2xl border border-slate-200 shadow-sm flex flex-col h-auto lg:h-[calc(100vh-12rem)] max-h-[300px] lg:max-h-none">
-        <div className="p-4 lg:p-6 border-b border-slate-100">
-          <div className="relative">
-            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" size={18} />
-            <input 
-              className="w-full pl-10 pr-4 py-2 rounded-xl bg-slate-50 border-none text-sm outline-none focus:ring-2 focus:ring-blue-500"
-              placeholder="Search patient..."
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-            />
-          </div>
-        </div>
-        <div className="flex-1 overflow-y-auto p-4 space-y-2">
-          {filteredPatients.map(p => (
-            <button
-              key={p.id}
-              onClick={() => setSelectedPatientId(p.id)}
-              className={`w-full p-4 rounded-xl border text-left transition-all ${
-                selectedPatientId === p.id 
-                  ? 'bg-blue-600 border-blue-600 text-white shadow-md' 
-                  : 'bg-white border-slate-100 hover:border-blue-200 hover:bg-slate-50'
-              }`}
-            >
-              <p className="font-bold text-sm">{p.name}</p>
-              <p className={`text-xs ${selectedPatientId === p.id ? 'text-blue-100' : 'text-slate-500'}`}>{p.phone}</p>
-            </button>
-          ))}
-        </div>
-      </div>
-
-      {/* History Details */}
-      <div className="lg:col-span-2 space-y-6">
-        {selectedPatientId ? (
-          <div className="space-y-6">
-            <div className="bg-white p-6 rounded-2xl border border-slate-200 shadow-sm">
-              <h3 className="text-lg font-bold text-slate-800 mb-4">Medical Timeline</h3>
-              <div className="space-y-8 relative before:absolute before:left-4 before:top-2 before:bottom-2 before:w-[2px] before:bg-slate-100">
-                {patientHistory.map((visit, idx) => (
-                  <div key={visit.id} className="relative pl-12">
-                    <div className="absolute left-0 top-1 w-8 h-8 rounded-full bg-white border-2 border-blue-600 flex items-center justify-center z-10">
-                      <div className="w-2 h-2 rounded-full bg-blue-600"></div>
-                    </div>
-                    <div className="bg-slate-50 rounded-2xl p-6 border border-slate-100">
-                      <div className="flex items-center justify-between mb-4">
-                        <div>
-                          <p className="text-xs font-bold text-blue-600 uppercase tracking-wider">{new Date(visit.date).toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}</p>
-                          <h4 className="font-bold text-slate-800">{visit.doctor?.name}</h4>
-                        </div>
-                        <span className="text-xs font-medium text-slate-400">{visit.slotTime}</span>
-                      </div>
-                      
-                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-6">
-                        <div>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">Diagnosis</p>
-                          <p className="text-sm text-slate-700">{visit.consultation?.diagnosis || 'No diagnosis recorded'}</p>
-                        </div>
-                        <div>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase mb-1">Remarks</p>
-                          <p className="text-sm text-slate-700">{visit.consultation?.remarks || 'No remarks recorded'}</p>
-                        </div>
-                      </div>
-
-                      {visit.consultation?.prescriptions && visit.consultation.prescriptions.length > 0 && (
-                        <div>
-                          <p className="text-[10px] font-bold text-slate-400 uppercase mb-2">Prescribed Medicines</p>
-                          <div className="flex flex-wrap gap-2">
-                            {visit.consultation.prescriptions.map((p, i) => (
-                              <div key={i} className="px-3 py-2 bg-white rounded-lg border border-slate-100 text-xs shadow-sm">
-                                <span className="font-bold">{p.tabletName}</span>
-                                <span className="mx-2 text-slate-300">|</span>
-                                <span className="text-slate-500">
-                                  {[p.morning && 'M', p.afternoon && 'A', p.evening && 'E', p.night && 'N'].filter(Boolean).join('-')}
-                                </span>
-                              </div>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                    </div>
-                  </div>
-                ))}
-                {patientHistory.length === 0 && (
-                  <p className="text-center text-slate-400 py-12">No completed visits found for this patient.</p>
-                )}
-              </div>
-            </div>
-          </div>
-        ) : (
-          <div className="h-full flex flex-col items-center justify-center bg-white rounded-2xl border border-slate-200 border-dashed p-12 text-center">
-            <div className="w-20 h-20 bg-slate-50 rounded-full flex items-center justify-center text-slate-300 mb-4">
-              <History size={40} />
-            </div>
-            <h3 className="text-lg font-bold text-slate-800">Select Patient</h3>
-            <p className="text-sm text-slate-400 max-w-xs mx-auto mt-2">Choose a patient from the list to view their full medical history and previous consultations.</p>
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}

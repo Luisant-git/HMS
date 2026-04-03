@@ -24,6 +24,9 @@ export interface Appointment {
   status: AppointmentStatus;
   problem: string;
   description?: string;
+  bp?: string;
+  spo2?: string;
+  temperature?: string;
 }
 
 export interface Prescription {
@@ -42,6 +45,9 @@ export interface Consultation {
   diagnosis: string;
   prescriptions: Prescription[];
   nextVisitDate?: string;
+  bp?: string;
+  spo2?: string;
+  temperature?: string;
 }
 
 export interface FollowUp {
