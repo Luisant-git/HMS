@@ -353,11 +353,22 @@ function BookingForm({ doctors, patients, appointments, onBook }: { doctors: Doc
 
   const [selectedSlot, setSelectedSlot] = useState('');
 
+  // Auto-fill patient details if phone matches existing patient
+  useEffect(() => {
+    if (formData.phone.length >= 10) {
+      const existing = patients.find(p => p.phone === formData.phone);
+      if (existing) {
+        setFormData(prev => ({ ...prev, name: existing.name, age: String(existing.age), gender: existing.gender }));
+      }
+    }
+  }, [formData.phone]);
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!selectedSlot) return;
 
-    const patientId = Math.random().toString(36).substr(2, 9);
+    const existingPatient = patients.find(p => p.phone === formData.phone);
+    const patientId = existingPatient ? existingPatient.id : Math.random().toString(36).substr(2, 9);
     const newPatient: Patient = {
       id: patientId,
       name: formData.name,
